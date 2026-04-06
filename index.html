@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>PeekSmith 3 — Controlador</title>
+  <meta name="description" content="Controlador BLE para el clon PeekSmith 3 basado en LilyGo T-QT Pro." />
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#00e5ff" />
+
+  <!-- iOS Safari (Bluefy) -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="PeekSmith" />
+
+  <!-- Android Chrome -->
+  <meta name="mobile-web-app-capable" content="yes" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Banner iOS: solo visible en Safari iPhone -->
+  <div class="ios-banner" id="iosBanner">
+    <span>🍎 iPhone detectado: usa <strong>Bluefy</strong> para BLE</span>
+    <a href="https://apps.apple.com/app/bluefy-web-ble-browser/id1492822055" target="_blank" class="ios-btn">Descargar</a>
+    <button onclick="document.getElementById('iosBanner').style.display='none'" class="ios-close">✕</button>
+  </div>
+
+  <div class="app-wrapper">
+    <!-- HEADER -->
+    <header class="header">
+      <div class="header-logo">
+        <span class="logo-peek">PEEK</span><span class="logo-smith">SMITH</span>
+        <span class="logo-badge">CLONE</span>
+      </div>
+      <div class="header-status" id="statusDot">
+        <span class="dot disconnected"></span>
+        <span id="statusLabel">DESCONECTADO</span>
+      </div>
+    </header>
+
+    <!-- DISPOSITIVO: Vista previa pantalla T-QT -->
+    <section class="device-preview">
+      <div class="tqt-frame">
+        <div class="tqt-screen" id="previewScreen">
+          <div class="preview-idle" id="previewIdle">
+            <div class="preview-icon">&#x25BA;</div>
+            <p>Conecta el BLE</p>
+          </div>
+          <div class="preview-message hidden" id="previewMsg"></div>
+        </div>
+        <div class="tqt-buttons">
+          <div class="tqt-btn"></div>
+          <div class="tqt-btn"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANEL DE CONTROL -->
+    <main class="control-panel">
+      <!-- Conexion -->
+      <div class="card">
+        <h2 class="card-title">Conexión BLE</h2>
+        <button class="btn-primary" id="connectBtn" onclick="connectDevice()">
+          <span class="btn-icon">&#x1F4F6;</span> Conectar Dispositivo
+        </button>
+        <p class="hint" id="deviceName">Buscando: <strong>PEEKSMITH-XXXXXX</strong></p>
+      </div>
+
+      <!-- Enviar Mensaje -->
+      <div class="card">
+        <h2 class="card-title">Enviar Mensaje</h2>
+        <div class="input-group">
+          <input
+            type="text"
+            id="msgInput"
+            placeholder="Escribe el texto..."
+            maxlength="60"
+            onkeydown="if(event.key==='Enter') sendMessage()"
+          />
+          <span class="char-count" id="charCount">0/60</span>
+        </div>
+        <div class="btn-row">
+          <button class="btn-primary" id="sendBtn" onclick="sendMessage()" disabled>
+            <span class="btn-icon">&#x27A4;</span> Enviar
+          </button>
+          <button class="btn-secondary" onclick="clearDevice()">
+            &#x2715; Limpiar
+          </button>
+        </div>
+      </div>
+
+      <!-- Accesos rapidos -->
+      <div class="card">
+        <h2 class="card-title">Accesos Rápidos</h2>
+        <div class="quick-grid" id="quickGrid">
+          <button class="quick-btn" onclick="quickSend('CORAZON')">♥ Corazon</button>
+          <button class="quick-btn" onclick="quickSend('ESPADA')">♠ Espada</button>
+          <button class="quick-btn" onclick="quickSend('TREBOL')">♣ Trebol</button>
+          <button class="quick-btn" onclick="quickSend('DIAMANTE')">♦ Diamante</button>
+          <button class="quick-btn" onclick="quickSend('SI')">✓ SI</button>
+          <button class="quick-btn" onclick="quickSend('NO')">✗ NO</button>
+          <button class="quick-btn" onclick="quickSend('DERECHA')">→ DER</button>
+          <button class="quick-btn" onclick="quickSend('IZQUIERDA')">← IZQ</button>
+        </div>
+        <!-- Añadir acceso rapido personalizado -->
+        <div class="add-quick">
+          <input type="text" id="newQuickText" placeholder="+ Texto personalizado..." maxlength="20" />
+          <button class="btn-ghost" onclick="addQuickBtn()">Añadir</button>
+        </div>
+      </div>
+
+      <!-- Historial -->
+      <div class="card">
+        <h2 class="card-title">Historial</h2>
+        <div class="history-list" id="historyList">
+          <p class="history-empty">Sin mensajes enviados</p>
+        </div>
+      </div>
+
+      <!-- Log de debug -->
+      <div class="card card-debug">
+        <h2 class="card-title" onclick="toggleDebug()" style="cursor:pointer;">
+          Debug <span style="font-size:0.7rem;color:#555">(pulsa para ver)</span>
+        </h2>
+        <div class="debug-log hidden" id="debugLog"></div>
+      </div>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+  <script>
+    // Registrar Service Worker
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(()=>{});
+    }
+    // Detectar iOS Safari (no Bluefy) y mostrar banner
+    const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent);
+    const isBluefy = /Bluefy/.test(navigator.userAgent);
+    if (isIOS && !isBluefy) document.getElementById('iosBanner').style.display = 'flex';
+  </script>
+</body>
+</html>

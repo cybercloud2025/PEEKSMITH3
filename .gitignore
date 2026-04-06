@@ -1,0 +1,16 @@
+# Arduino
+*.elf
+*.bin
+*.hex
+*.map
+build/
+
+# Sistema
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Planes internos
+implementation_plan.md
+task.md
+walkthrough.md
